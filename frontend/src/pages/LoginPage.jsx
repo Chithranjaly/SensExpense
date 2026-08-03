@@ -1,21 +1,26 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Layout from "../components/Layout";
 
 
 export default function LoginPage(){
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
-    const [submitted, setSubmitted] = useState(false)
     const [errors, setErrors] = useState({})
+    const [loading, setLoading] = useState(false)
+    const [apiError, setApiError] = useState('')
+    
+    const navigate = useNavigate()
 
     function validationForm(emailValue, passwordValue){
         const newErrors = {}
 
         if (!emailValue.trim()){
             newErrors.email = 'Email is required'
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) {
+        } else if (!emailValue.includes('@') || !emailValue.includes('.')){
             newErrors.email = 'Enter a valid email address'
         }
+
         if (!passwordValue){
             newErrors.password = 'Password is required'
         } else if (passwordValue.length < 6){
@@ -24,34 +29,61 @@ export default function LoginPage(){
         return newErrors
     }
 
-    function handleSubmit(e){
+    async function handleSubmit(e){
         e.preventDefault()
+        setApiError('')
 
         const newErrors = validationForm(email, password)
-
-        if (Object.keys(newErrors).length === 0){
-            setSubmitted(true)
-            setEmail('')
-            setPassword('')
-            setErrors({})
-
-            setTimeout(() => setSubmitted(false), 3000)
-        } else {
+        if (Object.keys(newErrors).length !== 0){
             setErrors(newErrors)
+            return
+        }
+
+        setLoading(true)
+
+        try {
+            const response = await fetch('http://localhost:8000/api/v1/accounts/token/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: email,
+                    password: password
+                })
+            })
+
+            const data = await response.json()
+
+            if (response.ok) {
+                localStorage.setItem('access_token', data.access)
+                localStorage.setItem('refresh_token', data.refresh)
+                navigate('/dashboard')
+            } else {
+                const errorMessage = data.detail 
+                    || (Array.isArray(data.non_field_errors) ? data.non_field_errors[0] : null)
+                    || (Array.isArray(data) ? data[0] : null)
+                    || 'Login failed. Please check your credentials.'
+                setApiError(errorMessage)
+            }
+        } catch (error) {
+            setApiError('Cannot connect to server. Is the backend running?')
+        } finally {
+            setLoading(false)
         }
     }
 
     const isFormValid = email.trim() && password.length >= 6 && !Object.keys(validationForm(email, password)).length
 
     return(
-      <Layout>
+        <Layout>
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="w-full max-w-md bg-white rounded-lg border border-gray-200 p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-gray-900 mb-6 text-center">Sign in to SenseExpense</h1>
 
-          {submitted && (
-            <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-green-700 text-sm">Login successful! Redirecting...</p>
+          {apiError && (
+            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-700 text-sm">{apiError}</p>
             </div>
           )}
 
@@ -100,27 +132,16 @@ export default function LoginPage(){
               )}
             </div>
 
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                id="remember"
-                className="w-4 h-4 rounded border-gray-300"
-              />
-              <label htmlFor="remember" className="ml-2 text-sm text-gray-600">
-                Remember me
-              </label>
-            </div>
-
             <button
               type="submit"
-              disabled={!isFormValid}
+              disabled={!isFormValid || loading}
               className={`w-full py-2 rounded-lg font-medium transition-colors ${
-                isFormValid
+                isFormValid && !loading
                   ? 'bg-blue-600 text-white hover:bg-blue-700'
                   : 'bg-gray-300 text-gray-500 cursor-not-allowed'
               }`}
             >
-              Sign in
+              {loading ? 'Signing in...' : 'Sign in'}
             </button>
           </form>
 
@@ -134,4 +155,5 @@ export default function LoginPage(){
       </div>
     </Layout>
     )
+    
 }
