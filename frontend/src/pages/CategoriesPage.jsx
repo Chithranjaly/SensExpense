@@ -3,17 +3,24 @@ import Layout from '../components/Layout'
 import { apiFetch, ApiError } from '../lib/api'
 
 export default function CategoriesPage() {
+    // List state
     const [categories, setCategories] = useState([])
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState('')
 
+    // Form state — used for BOTH create and edit
     const [showForm, setShowForm] = useState(false)
-    const [newCategoryName, setNewCategoryName] = useState('')
-    const [newDescription, setNewDescription] = useState('')
+    const [editingCategory, setEditingCategory] = useState(null)  // null = create mode, object = edit mode
+    const [categoryName, setCategoryName] = useState('')
+    const [description, setDescription] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [formError, setFormError] = useState('')
 
+    // Delete state
     const [deletingId, setDeletingId] = useState(null)
+
+    // Derived flag — what mode is the form in?
+    const isEditMode = editingCategory !== null
 
     useEffect(() => {
         fetchCategories()
@@ -27,7 +34,6 @@ export default function CategoriesPage() {
             const data = await apiFetch('/category/')
             setCategories(data.results)
         } catch (err) {
-            // 401 handled globally by apiFetch (redirects) — we won't reach here
             if (err instanceof ApiError) {
                 setError(err.message)
             } else {
@@ -38,15 +44,39 @@ export default function CategoriesPage() {
         }
     }
 
-    async function handleCreateCategory(e) {
+    function openCreateForm() {
+        setEditingCategory(null)
+        setCategoryName('')
+        setDescription('')
+        setFormError('')
+        setShowForm(true)
+    }
+
+    function openEditForm(category) {
+        setEditingCategory(category)
+        setCategoryName(category.category_name)
+        setDescription(category.description || '')
+        setFormError('')
+        setShowForm(true)
+    }
+
+    function closeForm() {
+        setShowForm(false)
+        setEditingCategory(null)
+        setCategoryName('')
+        setDescription('')
+        setFormError('')
+    }
+
+    async function handleSubmit(e) {
         e.preventDefault()
         setFormError('')
 
-        if (!newCategoryName.trim()) {
+        if (!categoryName.trim()) {
             setFormError('Category name is required')
             return
         }
-        if (newCategoryName.length > 200) {
+        if (categoryName.length > 200) {
             setFormError('Category name is too long (max 200 characters)')
             return
         }
@@ -54,18 +84,33 @@ export default function CategoriesPage() {
         setIsSubmitting(true)
 
         try {
-            const data = await apiFetch('/category/', {
-                method: 'POST',
-                body: JSON.stringify({
-                    category_name: newCategoryName.trim(),
-                    description: newDescription.trim()
-                })
-            })
+            const payload = {
+                category_name: categoryName.trim(),
+                description: description.trim()
+            }
 
-            setCategories([data, ...categories])
-            setNewCategoryName('')
-            setNewDescription('')
-            setShowForm(false)
+            let data
+            if (isEditMode) {
+                // PATCH — update existing
+                data = await apiFetch(`/category/${editingCategory.id}/`, {
+                    method: 'PATCH',
+                    body: JSON.stringify(payload)
+                })
+                // Replace the updated category in local state
+                setCategories(categories.map(cat => 
+                    cat.id === editingCategory.id ? data : cat
+                ))
+            } else {
+                // POST — create new
+                data = await apiFetch('/category/', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                })
+                // Add to top of list
+                setCategories([data, ...categories])
+            }
+
+            closeForm()
         } catch (err) {
             if (err instanceof ApiError) {
                 setFormError(err.message)
@@ -77,9 +122,9 @@ export default function CategoriesPage() {
         }
     }
 
-    async function handleDeleteCategory(categoryId, categoryName) {
+    async function handleDeleteCategory(categoryId, name) {
         const confirmed = window.confirm(
-            `Delete "${categoryName}"? This cannot be undone.`
+            `Delete "${name}"? This cannot be undone.`
         )
         if (!confirmed) return
 
@@ -110,7 +155,7 @@ export default function CategoriesPage() {
                         <p className="text-gray-600 mt-1">Organize your expenses</p>
                     </div>
                     <button
-                        onClick={() => setShowForm(!showForm)}
+                        onClick={showForm ? closeForm : openCreateForm}
                         className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
                     >
                         {showForm ? 'Cancel' : '+ Add Category'}
@@ -119,7 +164,9 @@ export default function CategoriesPage() {
 
                 {showForm && (
                     <div className="bg-white rounded-lg border border-gray-200 p-6 mb-6 shadow-sm">
-                        <h2 className="text-lg font-semibold text-gray-900 mb-4">New Category</h2>
+                        <h2 className="text-lg font-semibold text-gray-900 mb-4">
+                            {isEditMode ? 'Edit Category' : 'New Category'}
+                        </h2>
                         
                         {formError && (
                             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
@@ -127,15 +174,15 @@ export default function CategoriesPage() {
                             </div>
                         )}
 
-                        <form onSubmit={handleCreateCategory} className="space-y-4">
+                        <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-2">
                                     Name <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
-                                    value={newCategoryName}
-                                    onChange={(e) => setNewCategoryName(e.target.value)}
+                                    value={categoryName}
+                                    onChange={(e) => setCategoryName(e.target.value)}
                                     placeholder="e.g. Food, Transport, Bills"
                                     maxLength={200}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
@@ -148,8 +195,8 @@ export default function CategoriesPage() {
                                     Description
                                 </label>
                                 <textarea
-                                    value={newDescription}
-                                    onChange={(e) => setNewDescription(e.target.value)}
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
                                     placeholder="Optional details about this category"
                                     maxLength={400}
                                     rows={2}
@@ -160,23 +207,21 @@ export default function CategoriesPage() {
                             <div className="flex gap-3">
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting || !newCategoryName.trim()}
+                                    disabled={isSubmitting || !categoryName.trim()}
                                     className={`px-4 py-2 rounded-lg font-medium text-sm transition-colors ${
-                                        isSubmitting || !newCategoryName.trim()
+                                        isSubmitting || !categoryName.trim()
                                             ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                                             : 'bg-blue-600 text-white hover:bg-blue-700'
                                     }`}
                                 >
-                                    {isSubmitting ? 'Creating...' : 'Create Category'}
+                                    {isSubmitting 
+                                        ? (isEditMode ? 'Saving...' : 'Creating...') 
+                                        : (isEditMode ? 'Save Changes' : 'Create Category')
+                                    }
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setShowForm(false)
-                                        setNewCategoryName('')
-                                        setNewDescription('')
-                                        setFormError('')
-                                    }}
+                                    onClick={closeForm}
                                     className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg font-medium text-sm transition-colors"
                                 >
                                     Cancel
@@ -239,17 +284,26 @@ export default function CategoriesPage() {
                                             {category.description || <span className="text-gray-400 italic">No description</span>}
                                         </td>
                                         <td className="px-6 py-4 text-right">
-                                            <button
-                                                onClick={() => handleDeleteCategory(category.id, category.category_name)}
-                                                disabled={deletingId === category.id}
-                                                className={`text-sm font-medium transition-colors ${
-                                                    deletingId === category.id
-                                                        ? 'text-gray-400 cursor-not-allowed'
-                                                        : 'text-red-600 hover:text-red-800'
-                                                }`}
-                                            >
-                                                {deletingId === category.id ? 'Deleting...' : 'Delete'}
-                                            </button>
+                                            <div className="flex justify-end gap-4">
+                                                <button
+                                                    onClick={() => openEditForm(category)}
+                                                    disabled={deletingId === category.id}
+                                                    className="text-sm font-medium text-blue-600 hover:text-blue-800 transition-colors"
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDeleteCategory(category.id, category.category_name)}
+                                                    disabled={deletingId === category.id}
+                                                    className={`text-sm font-medium transition-colors ${
+                                                        deletingId === category.id
+                                                            ? 'text-gray-400 cursor-not-allowed'
+                                                            : 'text-red-600 hover:text-red-800'
+                                                    }`}
+                                                >
+                                                    {deletingId === category.id ? 'Deleting...' : 'Delete'}
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
