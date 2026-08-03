@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import Layout from "../components/Layout";
 
@@ -9,8 +10,17 @@ export default function LoginPage(){
     const [errors, setErrors] = useState({})
     const [loading, setLoading] = useState(false)
     const [apiError, setApiError] = useState('')
+    const { login } = useAuth()
     
     const navigate = useNavigate()
+
+    // Check if we arrived here because session expired
+useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('session_expired') === 'true') {
+        setApiError('Your session has expired. Please log in again.')
+    }
+  }, [])
 
     function validationForm(emailValue, passwordValue){
         const newErrors = {}
@@ -58,6 +68,14 @@ export default function LoginPage(){
             if (response.ok) {
                 localStorage.setItem('access_token', data.access)
                 localStorage.setItem('refresh_token', data.refresh)
+                
+                // Fetch user info to populate context
+                const whoResponse = await fetch('http://localhost:8000/api/v1/accounts/whoami/', {
+                    headers: { 'Authorization': 'Bearer ' + data.access }
+                })
+                const userData = await whoResponse.json()
+                login(userData)
+                
                 navigate('/dashboard')
             } else {
                 const errorMessage = data.detail 
@@ -155,5 +173,5 @@ export default function LoginPage(){
       </div>
     </Layout>
     )
-    
+
 }
