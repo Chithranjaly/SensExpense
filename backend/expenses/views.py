@@ -32,6 +32,15 @@ class ExpenseViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("you can't use someone else's category!")
         serializer.save(user=self.request.user)
 
+    def perform_update(self, serializer):
+        self._validate_category_ownership(serializer)
+        serializer.save()
+
+    def _validate_category_ownership(self, serializer):
+        category = serializer.validated_data.get('category')
+        if category and category.user != self.request.user:
+            raise PermissionDenied("You can't use someone else's category.")
+
 
 class ExpenseSummaryView(APIView):
     permission_classes = [IsAuthenticated]
