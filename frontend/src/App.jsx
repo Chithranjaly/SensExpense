@@ -4,6 +4,7 @@ import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import ExpensesPage from './pages/ExpensesPage'
 
 export default function App() {
   return (
@@ -19,6 +20,14 @@ export default function App() {
               } 
           />
           <Route path="/" element={<Navigate to="/dashboard" />} />
+          <Route 
+              path="/expenses" 
+              element={
+                  <ProtectedRoute>
+                      <ExpensesPage />
+                  </ProtectedRoute>
+              } 
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route 
             path="/dashboard" 
