@@ -14,13 +14,17 @@ export default function LoginPage(){
     
     const navigate = useNavigate()
 
-    // Check if we arrived here because session expired
-useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('session_expired') === 'true') {
-        setApiError('Your session has expired. Please log in again.')
-    }
-  }, [])
+    const [successMessage, setSuccessMessage] = useState('')
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search)
+        if (params.get('session_expired') === 'true') {
+            setApiError('Your session has expired. Please log in again.')
+        }
+        if (params.get('registered') === 'true') {
+            setSuccessMessage('Account created! Please sign in with your credentials.')
+        }
+    }, [])
 
     function validationForm(emailValue, passwordValue){
         const newErrors = {}
@@ -98,7 +102,11 @@ useEffect(() => {
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
         <div className="w-full max-w-md bg-white rounded-lg border border-gray-200 p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-gray-900 mb-6 text-center">Sign in to SenseExpense</h1>
-
+          {successMessage && (
+              <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+                  <p className="text-green-700 text-sm">{successMessage}</p>
+              </div>
+          )}
           {apiError && (
             <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
               <p className="text-red-700 text-sm">{apiError}</p>
