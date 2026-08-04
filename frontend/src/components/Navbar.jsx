@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
+import { CgProfile } from "react-icons/cg";
 
 export default function Navbar({ active = 'dashboard' }) {
   const navItems = [
@@ -38,7 +39,8 @@ export default function Navbar({ active = 'dashboard' }) {
 
         {isAuthenticated && (
           <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-600">
+            <span className="flex items-center gap-2 text-sm text-gray-600">
+              <CgProfile className="text-xl text-gray-700" />
               {user?.username}
             </span>
             <button

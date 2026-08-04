@@ -11,9 +11,7 @@ export default function Header() {
             <p className="text-xs text-gray-500 font-medium">Track every expense</p>
           </div>
         </div>
-        <button className="px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors shadow-sm">
-          Sign out
-        </button>
+        
       </div>
     </header>
   )
