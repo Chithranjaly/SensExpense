@@ -151,14 +151,13 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
 }
 
-# cookie settings
-AUTH_COOKIE = "access_token"
+# JWT settings for cookies
 REFRESH_COOKIE = "refresh_token"
+REFRESH_COOKIE_SECURE = False #make true in production
+REFRESH_COOKIE_HTTP_ONLY = True
+REFRESH_COOKIE_SAMESITE = "Lax"  #(Strict, Lax, None)
 
-AUTH_COOKIE_SECURE = False #make true in production
-AUTH_COOKIE_HTTP_ONLY = True
-AUTH_COOKIE_SAMESITE = "Lax"  #(Strict, Lax, None)
-
+#CORS
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOWED_ORIGINS = [
@@ -166,6 +165,15 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
 ]
 
+#CSRF
+CSRF_COOKIE_SECURE = False #make true in production
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = "Lax"    
+
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173",
+    "http://127.0.0.1:5173",
 ]
+
+#sessions
+SESSION_COOKIE_SECURE = False #make true in production
