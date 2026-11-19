@@ -1,3 +1,5 @@
+from django.conf import settings
+from rest_framework_simplejwt.settings import api_settings
 from django.shortcuts import render
 from .serializers import RegisterSerializer, MyTokenObtainPairSerializer
 from rest_framework.views import APIView
@@ -15,6 +17,30 @@ class RegisterView(generics.CreateAPIView):
 
 class MyTokenObtainPairView(TokenObtainPairView):
     serializer_class = MyTokenObtainPairSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        access_token = serializer.validated_data["access"]
+        refresh_token = serializer.validated_data["refresh"]
+
+        response = Response(
+            {"access": access_token},
+            status=status.HTTP_200_OK
+        )
+
+        response.set_cookie(
+            key=settings.REFRESH_COOKIE,
+            value=refresh_token,
+            max_age=int(api_settings.REFRESH_TOKEN_LIFETIME.total_seconds()),
+            httponly=settings.REFRESH_COOKIE_HTTP_ONLY,
+            secure=settings.REFRESH_COOKIE_SECURE,
+            samesite=settings.REFRESH_COOKIE_SAMESITE,
+            path="/api/v1/accounts/",
+        )
+
+        return response
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
