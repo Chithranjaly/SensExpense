@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from .serializers import CategorySerializer
 from .models import Category
 from .filters import CategoryFilter
-from accounts.permissisons import IsOwner
+from accounts.permissions import IsOwner
 from django_filters.rest_framework import DjangoFilterBackend
 
 # Create your views here.
