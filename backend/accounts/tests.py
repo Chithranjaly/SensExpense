@@ -1,3 +1,5 @@
+from urllib import response
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 from rest_framework import status
@@ -14,11 +16,26 @@ class AccountTests(APITestCase):
         self.whoami_url = '/api/v1/accounts/whoami/'
 
         self.username = 'testuser'
+        self.email = 'testuser@example.com'
         self.password = 'StrongPass123'
         self.user = User.objects.create_user(
             username=self.username,
-            email='testuser@example.com',
+            email=self.email,
             password=self.password,
+        )
+
+    def test_username_is_correct(self):
+
+        # Arrange
+        expected_username = "testuser"
+
+        # Act
+        actual_username = self.username
+
+        # Assert
+        self.assertEqual(
+            actual_username,
+            expected_username
         )
 
     def test_register_creates_user(self):
@@ -48,31 +65,51 @@ class AccountTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('password', response.data)
-        self.assertEqual(response.data['password'][0], 'Passwords does not match!')
+        self.assertEqual(response.data['password'][0], 'Passwords do not match!')
 
     def test_token_obtain_returns_tokens_and_claims(self):
         response = self.client.post(
             self.token_url,
-            {'username': self.username, 'password': self.password},
+            {'email': self.email, 'password': self.password},
             format='json',
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn('access', response.data)
-        self.assertIn('refresh', response.data)
+        self.assertIn('refresh_token', response.cookies)
+
+        refresh_cookie = response.cookies['refresh_token']
+
+        self.assertTrue(refresh_cookie['httponly'])
+        self.assertEqual(refresh_cookie['samesite'], 'Lax')
+        self.assertFalse(refresh_cookie['secure'])
 
         access_token = AccessToken(response.data['access'])
         self.assertEqual(access_token['username'], self.username)
         self.assertFalse(access_token['is_staff'])
+        # print("Login response:", response.data, flush=True)
 
+    def test_refresh_rejects_missing_cookie(self):
+
+        response = self.client.post(
+            self.refresh_url,
+            format='json',
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    
     def test_whoami_requires_authentication(self):
         response = self.client.get(self.whoami_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+
+
+
+
     def test_whoami_returns_authenticated_user(self):
         token_response = self.client.post(
             self.token_url,
-            {'username': self.username, 'password': self.password},
+            {'email': self.email, 'password': self.password},
             format='json',
         )
         access = token_response.data['access']
