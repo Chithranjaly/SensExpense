@@ -1,5 +1,3 @@
-from urllib import response
-
 from django.contrib.auth.models import User
 from django.test import TestCase
 from rest_framework import status
@@ -104,8 +102,6 @@ class AccountTests(APITestCase):
 
 
 
-
-
     def test_whoami_returns_authenticated_user(self):
         token_response = self.client.post(
             self.token_url,
@@ -122,26 +118,15 @@ class AccountTests(APITestCase):
         self.assertEqual(response.data['id'], self.user.id)
 
     def test_logout_blacklists_refresh_token(self):
-        token_response = self.client.post(
-            self.token_url,
-            {'username': self.username, 'password': self.password},
-            format='json',
-        )
-        refresh = token_response.data['refresh']
-        access = token_response.data['access']
+        login = self.client.post(self.token_url,{'email':self.email, 'password':self.password},  format='json')
+        access = login.data['access']
+        old_refresh = login.cookies['refresh_token'].value
 
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
-        logout_response = self.client.post(
-            self.logout_url,
-            {'refresh': refresh},
-            format='json',
-        )
+        logout = self.client.post(self.logout_url)
 
-        self.assertEqual(logout_response.status_code, status.HTTP_205_RESET_CONTENT)
+        self.assertEqual(logout.status_code, status.HTTP_200_OK)
 
-        refresh_response = self.client.post(
-            self.refresh_url,
-            {'refresh': refresh},
-            format='json',
-        )
-        self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.client.cookies['refresh_token'] = old_refresh
+        refresh = self.client.post(self.refresh_url)
+        self.assertEqual(refresh.status_code, status.HTTP_401_UNAUTHORIZED)

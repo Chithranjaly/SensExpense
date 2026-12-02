@@ -9,7 +9,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 
 class RegisterView(generics.CreateAPIView):
@@ -52,12 +52,15 @@ class CookieTokenRefreshView(APIView):
         refresh_token = request.COOKIES.get(settings.REFRESH_COOKIE)
 
         if not refresh_token:
-            raise InvalidToken("Refresh token not found.")
+            return Response({"detail": "Refresh token not found"}, status=status.HTTP_401_UNAUTHORIZED)
 
         serializer = TokenRefreshSerializer(
             data={"refresh": refresh_token}
         )
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError:
+            return Response({"detail": "Refresh token is invalid or expired"}, status=status.HTTP_401_UNAUTHORIZED)
 
         access_token = serializer.validated_data["access"]
 
@@ -81,9 +84,17 @@ class CookieTokenRefreshView(APIView):
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
     def post(self, request):
-        refresh = RefreshToken(request.data['refresh'])
-        refresh.blacklist()
-        return Response(status=status.HTTP_205_RESET_CONTENT)
+        refresh = request.COOKIES.get(settings.REFRESH_COOKIE)
+
+        if not refresh:
+            return Response({"detail": "Refresh token not found"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            RefreshToken(refresh).blacklist()
+        except TokenError:
+            return Response({"detail": "Invalid or expired refresh token"}, status=status.HTTP_400_BAD_REQUEST)
+        response = Response(status=status.HTTP_200_OK)
+        response.delete_cookie(settings.REFRESH_COOKIE, path="/api/v1/accounts/")
+        return response
 
 class WhoAmIView(APIView):
     permission_classes = [IsAuthenticated]
