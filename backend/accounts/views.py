@@ -31,6 +31,7 @@ class MyTokenObtainPairView(TokenObtainPairView):
             {"access": access_token},
             status=status.HTTP_200_OK
         )
+        
 
         response.set_cookie(
             key=settings.REFRESH_COOKIE,

@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.test import APITestCase
+from django.conf import settings
 from rest_framework_simplejwt.tokens import AccessToken
 
 
@@ -19,20 +20,6 @@ class AccountTests(APITestCase):
             username=self.username,
             email=self.email,
             password=self.password,
-        )
-
-    def test_username_is_correct(self):
-
-        # Arrange
-        expected_username = "testuser"
-
-        # Act
-        actual_username = self.username
-
-        # Assert
-        self.assertEqual(
-            actual_username,
-            expected_username
         )
 
     def test_register_creates_user(self):
@@ -79,12 +66,11 @@ class AccountTests(APITestCase):
 
         self.assertTrue(refresh_cookie['httponly'])
         self.assertEqual(refresh_cookie['samesite'], 'Lax')
-        self.assertFalse(refresh_cookie['secure'])
+        self.assertEqual(bool(refresh_cookie['secure']), settings.REFRESH_COOKIE_SECURE)
 
         access_token = AccessToken(response.data['access'])
         self.assertEqual(access_token['username'], self.username)
         self.assertFalse(access_token['is_staff'])
-        # print("Login response:", response.data, flush=True)
 
     def test_refresh_rejects_missing_cookie(self):
 
@@ -93,6 +79,7 @@ class AccountTests(APITestCase):
             format='json',
         )
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(response.data['detail'], 'Refresh token not found')
 
     
     def test_whoami_requires_authentication(self):
@@ -129,3 +116,31 @@ class AccountTests(APITestCase):
         self.client.cookies['refresh_token'] = old_refresh
         refresh = self.client.post(self.refresh_url)
         self.assertEqual(refresh.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn('not found', refresh.data['detail'].lower())
+
+
+    def test_logout_without_refresh_cookie_returns_400(self):
+        login = self.client.post(self.token_url,{'email':self.email, 'password':self.password},  format='json')
+        access = login.data['access']
+
+        del self.client.cookies['refresh_token']  # Remove the refresh token cookie
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        logout = self.client.post(self.logout_url)
+
+        self.assertEqual(logout.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(logout.data['detail'], 'Refresh token not found')
+
+
+    def test_refresh_rotation_blacklists_old_token(self):
+        login_response = self.client.post(self.token_url,{'email':self.email, 'password':self.password},  format='json')
+        old_token = login_response.cookies['refresh_token'].value
+
+        first_response = self.client.post(self.refresh_url)
+        self.assertEqual(first_response.status_code, status.HTTP_200_OK)
+        self.assertIn('access', first_response.data)
+        new_token = first_response.cookies['refresh_token'].value
+        self.assertNotEqual(old_token, new_token)
+
+        self.client.cookies['refresh_token'] = old_token
+        second_response = self.client.post(self.refresh_url)
+        self.assertEqual(second_response.status_code, status.HTTP_401_UNAUTHORIZED)
