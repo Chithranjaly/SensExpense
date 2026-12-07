@@ -6,3 +6,4 @@ django-filter
 django-cors-headers
 pytest
 pytest-django
+django-environ==0.14.0

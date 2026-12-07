@@ -16,17 +16,22 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+import environ
+
+env = environ.Env(DEBUG=(bool, False))
+environ.Env.read_env(BASE_DIR / ".env")
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-3zb(50hk9!z@fwnu65(%%omj-x2nsbn-qa)+vv1f+#v#m8%*ms'
+SECRET_KEY = env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env("DEBUG")
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 
 
 # Application definition
@@ -153,7 +158,7 @@ SIMPLE_JWT = {
 
 # JWT settings for cookies
 REFRESH_COOKIE = "refresh_token"
-REFRESH_COOKIE_SECURE = False #make true in production
+REFRESH_COOKIE_SECURE = not DEBUG 
 REFRESH_COOKIE_HTTP_ONLY = True
 REFRESH_COOKIE_SAMESITE = "Lax"  #(Strict, Lax, None)
 
@@ -166,8 +171,7 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 #CSRF
-CSRF_COOKIE_SECURE = False #make true in production
-CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SECURE = not DEBUG 
 CSRF_COOKIE_SAMESITE = "Lax"    
 
 CSRF_TRUSTED_ORIGINS = [
@@ -176,4 +180,4 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 #sessions
-SESSION_COOKIE_SECURE = False #make true in production
+SESSION_COOKIE_SECURE = not DEBUG 
