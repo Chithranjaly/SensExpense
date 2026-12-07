@@ -2,7 +2,7 @@ from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from .serializers import ExpenseSerializer
 from .models import Expenses
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import ValidationError
 from rest_framework.views import APIView
 from django.db.models import Sum
 from rest_framework.response import Response
@@ -27,9 +27,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
     
 
     def perform_create(self, serializer):
-        category = serializer.validated_data['category']
-        if category.user != self.request.user:
-            raise PermissionDenied("you can't use someone else's category!")
+        self._validate_category_ownership(serializer)
         serializer.save(user=self.request.user)
 
     def perform_update(self, serializer):
@@ -39,9 +37,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
     def _validate_category_ownership(self, serializer):
         category = serializer.validated_data.get('category')
         if category and category.user != self.request.user:
-            raise PermissionDenied("You can't use someone else's category.")
-
-
+            raise ValidationError({"category": "Invalid category"})
 class ExpenseSummaryView(APIView):
     permission_classes = [IsAuthenticated]
     
