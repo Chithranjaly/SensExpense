@@ -1,6 +1,7 @@
 import { useAuth } from '../context/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { CgProfile } from "react-icons/cg";
+
 
 export default function Navbar({ active = 'dashboard' }) {
   const navItems = [
@@ -24,8 +25,9 @@ export default function Navbar({ active = 'dashboard' }) {
         <div className="flex gap-8">
           {navItems.map(item => (
             
-            <a  key={item.id}
-              href={item.href}
+            <Link
+              key={item.id}
+              to={item.href}
               className={`py-2 px-1 text-sm font-medium transition-colors border-b-2 ${
                 active === item.id
                   ? 'text-blue-600 border-blue-600'
@@ -33,7 +35,7 @@ export default function Navbar({ active = 'dashboard' }) {
               }`}
             >
               {item.label}
-            </a>
+            </Link>
           ))}
         </div>
 
